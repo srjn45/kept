@@ -3,8 +3,9 @@ name: Release Mobile
 # Cuts a public release: verifies the mobile app (mirrors Mobile CI), builds a
 # signed Android APK (sideload testing) AND an AAB (Play Console upload) on the
 # runner with Gradle (no EAS, no build quota), and publishes both as a GitHub
-# Release so the promo site's fixed download URL
-# (releases/latest/download/kept.apk) picks it up. See RELEASING.md.
+# Release. Assets are versioned (kept-vX.Y.Z.apk / .aab) so a downloaded file
+# says which build it is; the promo site resolves the latest asset URL through
+# the GitHub releases API at view time. See RELEASING.md.
 #
 # Trigger a release by bumping apps/mobile/app.json's expo.version (and
 # package.json's version, and android.versionCode) on main, then tagging that
@@ -104,6 +105,12 @@ jobs:
             exit 1
           fi
 
+      - name: Compute versioned artifact names
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          echo "APK_NAME=kept-v${VERSION}.apk" >> "$GITHUB_ENV"
+          echo "AAB_NAME=kept-v${VERSION}.aab" >> "$GITHUB_ENV"
+
       - name: Prebuild native Android project
         run: npx expo prebuild --platform android --no-install
 
@@ -128,16 +135,16 @@ jobs:
         working-directory: apps/mobile/android
         run: ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon
 
-      - name: Stage artifacts as kept.apk / kept.aab
+      - name: Stage versioned artifacts
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk kept.apk
-          cp android/app/build/outputs/bundle/release/app-release.aab kept.aab
-          ls -lh kept.apk kept.aab
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK_NAME"
+          cp android/app/build/outputs/bundle/release/app-release.aab "$AAB_NAME"
+          ls -lh "$APK_NAME" "$AAB_NAME"
 
       - name: Verify artifacts are signed with the release key
         run: |
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          ACTUAL=$("$APKSIGNER" verify --print-certs kept.apk \
+          ACTUAL=$("$APKSIGNER" verify --print-certs "$APK_NAME" \
             | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
           echo "APK signer cert: $ACTUAL"
           if [ "$ACTUAL" != "$EXPECTED_CERT_SHA256" ]; then
@@ -145,7 +152,7 @@ jobs:
             exit 1
           fi
           # AABs are JAR-signed, not APK-Scheme-signed -- check via keytool.
-          AAB_ACTUAL=$(keytool -printcert -jarfile kept.aab \
+          AAB_ACTUAL=$(keytool -printcert -jarfile "$AAB_NAME" \
             | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
           echo "AAB signer cert: $AAB_ACTUAL"
           if [ "$AAB_ACTUAL" != "$EXPECTED_CERT_SHA256" ]; then
@@ -160,8 +167,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" \
-            ./kept.apk#kept.apk \
-            ./kept.aab#kept.aab \
+            "./$APK_NAME" \
+            "./$AAB_NAME" \
             --repo "${{ github.repository }}" \
             --target main \
             --title "Kept $GITHUB_REF_NAME" \
@@ -171,7 +178,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: |
           curl -sL -o /dev/null -w '%{http_code} %{content_type}\n' \
-            "https://github.com/${{ github.repository }}/releases/latest/download/kept.apk"
+            "https://github.com/${{ github.repository }}/releases/latest/download/$APK_NAME"
 
       # Manual run (no tag) → keep the artifacts for smoke-testing.
       - name: Upload APK/AAB artifacts
@@ -180,8 +187,8 @@ jobs:
         with:
           name: kept-apk
           path: |
-            apps/mobile/kept.apk
-            apps/mobile/kept.aab
+            apps/mobile/${{ env.APK_NAME }}
+            apps/mobile/${{ env.AAB_NAME }}
           if-no-files-found: error
 
       # Runners are ephemeral, but the keystore + passwords are the app's
