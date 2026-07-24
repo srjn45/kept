@@ -83,9 +83,11 @@ curl -sL -o /dev/null -w '%{http_code} %{content_type}\n' \
 # expect: 200 application/vnd.android.package-archive
 ```
 
-The website needs no deploy for a release — its download buttons resolve the
-newest asset dynamically. (The hero "vX.Y.Z is live" banner text is manual;
-update it when the release is worth announcing.)
+The website needs no deploy for a release — its download buttons and the hero
+"vX.Y.Z is live" banner version resolve the newest release dynamically. The
+banner *tagline* is baked into `docs/index.html`; when the newest tag is ahead
+of the page copy the script shows a generic "see what's new" instead, so
+update the tagline only when a release is worth announcing.
 
 ## 5. Play Console
 

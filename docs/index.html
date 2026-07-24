@@ -383,7 +383,7 @@
     <div class="hero-copy reveal">
       <a class="release-banner" href="https://github.com/srjn45/kept/releases/latest" target="_blank" rel="noopener">
         <span class="tag"><span class="live"></span> New</span>
-        v1.1.7 is live — a fresh new look for Kept
+        <span><span id="relVersion">v1.1.7</span> is live — <span id="relTail">a fresh new look for Kept</span></span>
         <span class="go"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
       </a>
       <br>
@@ -731,20 +731,29 @@
     });
   })();
 
-  // ---- Point APK links at the latest versioned asset (kept-vX.Y.Z.apk) ----
+  // ---- Sync download links + hero banner with the latest release ----
   // Release assets carry the version in the filename, so there is no fixed
   // download URL; resolve it through the GitHub API. If anything fails, the
-  // links keep their fallback href (the latest-release page).
+  // links keep their fallback href (the latest-release page) and the banner
+  // keeps its baked-in text.
   (function () {
     var links = document.querySelectorAll('a.apk-link');
-    if (!links.length || !window.fetch) return;
+    if (!window.fetch) return;
     fetch('https://api.github.com/repos/srjn45/kept/releases/latest')
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (rel) {
         if (!rel || !rel.assets) return;
         var apk = rel.assets.filter(function (a) { return /\.apk$/.test(a.name); })[0];
-        if (!apk) return;
-        links.forEach(function (l) { l.href = apk.browser_download_url; });
+        if (apk) links.forEach(function (l) { l.href = apk.browser_download_url; });
+
+        // Keep the hero banner's version current. The tagline is written for
+        // a specific release, so if the newest tag is ahead of the page copy,
+        // swap it for a generic one rather than pair it with the wrong version.
+        var verEl = document.getElementById('relVersion');
+        if (rel.tag_name && verEl && verEl.textContent !== rel.tag_name) {
+          verEl.textContent = rel.tag_name;
+          document.getElementById('relTail').textContent = 'see what’s new';
+        }
       })
       .catch(function () {});
   })();
