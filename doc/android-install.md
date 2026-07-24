@@ -73,7 +73,7 @@ Pick whichever is convenient:
   any file-transfer app on the same network.
 - **adb (developer machine):**
   ```bash
-  adb install path/to/kept.apk
+  adb install path/to/kept-v1.1.7.apk
   ```
   `adb install` skips the manual steps below entirely.
 

@@ -391,7 +391,7 @@
       <h1>Track every expense.<br><span class="grad">Trust every byte.</span></h1>
       <p class="lede">Kept is a fast, private expense tracker for Android, iOS and the web. Your ledger lives in on-device SQLite behind a PIN — there's no backend, no account, and nothing ever leaves your phone.</p>
       <div class="hero-cta">
-        <a class="btn btn-primary" href="https://github.com/srjn45/kept/releases/latest/download/kept.apk">
+        <a class="btn btn-primary apk-link" href="https://github.com/srjn45/kept/releases/latest">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.5 15.9 8l-2 2V4.4a1 1 0 0 0-2 0V10l-2-2L8.2 9.5l3.8 3.8 5.6-3.8ZM6 15v3a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3h-2v3H8v-3H6Z"/></svg>
           Download for Android
         </a>
@@ -637,7 +637,7 @@
         <span class="badge ready">● Available now</span>
         <h3><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.5 15.9 8l-2 2V4.4a1 1 0 0 0-2 0V10l-2-2L8.2 9.5l3.8 3.8 5.6-3.8ZM6 15v3a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3h-2v3H8v-3H6Z"/></svg> Android</h3>
         <p>Download the signed APK and sideload it. Installs in place over updates and keeps your data as long as the signing key matches.</p>
-        <a class="link" href="https://github.com/srjn45/kept/releases/latest/download/kept.apk">Download latest APK <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3M8 11l4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></a>
+        <a class="link apk-link" href="https://github.com/srjn45/kept/releases/latest">Download latest APK <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3M8 11l4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></a>
         <a class="link" href="https://github.com/srjn45/kept/releases/latest" target="_blank" rel="noopener" style="margin-top:8px;color:var(--muted);font-size:13px;">Release notes &amp; older builds →</a>
       </div>
       <div class="card reveal">
@@ -655,7 +655,7 @@
     </div>
 
     <div class="steps reveal">
-      <div class="step"><div class="n">1</div><div class="st"><h4>Download the APK</h4><p>On your Android phone, tap <a href="https://github.com/srjn45/kept/releases/latest/download/kept.apk" style="color:var(--brand);font-weight:600;">Download latest APK</a> — it always grabs the newest release.</p></div></div>
+      <div class="step"><div class="n">1</div><div class="st"><h4>Download the APK</h4><p>On your Android phone, tap <a class="apk-link" href="https://github.com/srjn45/kept/releases/latest" style="color:var(--brand);font-weight:600;">Download latest APK</a> — it always grabs the newest release.</p></div></div>
       <div class="step"><div class="n">2</div><div class="st"><h4>Allow the install</h4><p>Android will ask permission to install from your browser — tap <strong>Settings → Allow from this source</strong>, then <strong>Install</strong>.</p></div></div>
       <div class="step"><div class="n">3</div><div class="st"><h4>Create your PIN</h4><p>On first launch you set a local PIN — that's the lock. No email, no account, no sign-in. Start adding expenses.</p></div></div>
     </div>
@@ -729,6 +729,24 @@
       try { localStorage.setItem('em-theme', next); } catch (e) {}
       paint();
     });
+  })();
+
+  // ---- Point APK links at the latest versioned asset (kept-vX.Y.Z.apk) ----
+  // Release assets carry the version in the filename, so there is no fixed
+  // download URL; resolve it through the GitHub API. If anything fails, the
+  // links keep their fallback href (the latest-release page).
+  (function () {
+    var links = document.querySelectorAll('a.apk-link');
+    if (!links.length || !window.fetch) return;
+    fetch('https://api.github.com/repos/srjn45/kept/releases/latest')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rel) {
+        if (!rel || !rel.assets) return;
+        var apk = rel.assets.filter(function (a) { return /\.apk$/.test(a.name); })[0];
+        if (!apk) return;
+        links.forEach(function (l) { l.href = apk.browser_download_url; });
+      })
+      .catch(function () {});
   })();
 
   // ---- Reveal on scroll ----
