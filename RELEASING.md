@@ -34,12 +34,19 @@ The workflow aborts early if the tag doesn't match `expo.version`.
 
 ## 2. (Only if the icon/branding changed) regenerate the icon set
 
-> ⚠️ `apps/mobile/assets/logo/` (vector sources + `render.cjs`) still renders
-> the **old blue logo** and is out of date. Since the green rebrand
-> (v1.1.7), the icons under `apps/mobile/assets/images/` and
-> `docs/assets/` are generated from the master PNG
-> (`apps/mobile/assets/logo/kept-logo-2.png`). Don't run `render.cjs` — it
-> would regress the icons.
+> The icon set (`apps/mobile/assets/images/`, `docs/assets/`, and
+> `store-assets/play-icon-512.png`) is generated from the master logo PNG
+> (`apps/mobile/assets/logo/kept-logo-3.png`) by:
+>
+> ```bash
+> python3 apps/mobile/assets/logo/render-icons.py
+> ```
+>
+> To change the logo, swap `kept-logo-3.png` and re-run that script.
+>
+> ⚠️ The legacy vector sources + `render.cjs` in `apps/mobile/assets/logo/`
+> render the **old blue logo** and are out of date — don't run `render.cjs`,
+> it would regress the icons.
 
 Skip this step for a normal release.
 

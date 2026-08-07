@@ -4,6 +4,12 @@ Reference for Kept's visual identity — the app icon concept, the generation
 prompts used to produce it, and how the icon is wired into the app. Keep this in
 sync with `apps/mobile/app.json` and `apps/mobile/assets/images/`.
 
+> **Current mark (shipping):** a two-tone green + navy wallet/"K" mark on a
+> white field — master at `apps/mobile/assets/logo/kept-logo-3.png`. Every
+> rasterized icon (app, `docs/` promo site, Play Store) is regenerated from it
+> with `python3 apps/mobile/assets/logo/render-icons.py`. The design notes below
+> describe earlier explorations and are kept for history.
+
 ---
 
 ## Identity in one line

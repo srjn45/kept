@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/icon.png" alt="Kept logo" width="120" height="120" />
+
 # Kept
 
 **A private, local-first expense tracker.**
