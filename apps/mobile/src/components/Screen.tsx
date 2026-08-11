@@ -31,11 +31,14 @@ export function Screen({
   testID,
 }: ScreenProps) {
   const insets = useSafeAreaInsets()
+  // Horizontal insets default ON (?? true): on curved-edge / notched / landscape devices the
+  // system reports non-zero left/right insets, and without honouring them the header buttons and
+  // the bottom-right FAB sit under the curved glass and are hard to tap. No-op (0) on flat phones.
   const safeArea = {
     paddingTop: edges.top ? insets.top : 0,
     paddingBottom: edges.bottom ? insets.bottom : 0,
-    paddingLeft: edges.left ? insets.left : 0,
-    paddingRight: edges.right ? insets.right : 0,
+    paddingLeft: (edges.left ?? true) ? insets.left : 0,
+    paddingRight: (edges.right ?? true) ? insets.right : 0,
   }
   const pad = padded ? 'px-4 py-4' : ''
 

@@ -4,7 +4,7 @@ import { SectionList, Text, View } from 'react-native'
 import { AmountText, Button, EmptyState, FAB, Screen, Snackbar } from '@/components'
 import {
   createEntry,
-  getCategoryById,
+  listCategories,
   restoreEntry,
   softDeleteEntry,
   type AppDatabase,
@@ -132,6 +132,19 @@ export function LedgerManager({
 
   const sections = useMemo(() => groupEntriesByDay(entries, todayISO()), [entries])
 
+  // Resolve categories from ONE query into a Map, rather than a per-row DB read inside
+  // renderItem (a synchronous SQLite query for every mounted cell on every render — a primary
+  // cause of scroll jank). Rebuilt when the entry set changes; a focus/mutation refresh produces
+  // a new `entries` array, so category renames/recolors are picked up too. Includes inactive
+  // categories so deactivated ones still resolve on historical rows (as getCategoryById did).
+  const categoryById = useMemo(
+    () => new Map(listCategories(db, { includeInactive: true }).map((c) => [c.id, c] as const)),
+    // Keyed on `entries` on purpose: a focus/mutation refresh yields a new array, which rebuilds
+    // the map so category renames/recolors are reflected. `entries` isn't read in the body.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [db, entries]
+  )
+
   function handleDelete(entry: EntryWithTags) {
     softDeleteEntry(db, entry.id)
     setExpandedId(null)
@@ -227,7 +240,7 @@ export function LedgerManager({
             </View>
           )}
           renderItem={({ item }) => {
-            const category = getCategoryById(db, item.categoryId)
+            const category = categoryById.get(item.categoryId)
             return (
               <LedgerRow
                 entry={item}

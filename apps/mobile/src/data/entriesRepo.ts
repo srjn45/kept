@@ -150,11 +150,11 @@ export type ListEntriesFilters = {
 }
 
 /**
- * List entries for the ledger (§6.3). Filters combine with AND across dimensions (category
- * AND tags-AND AND text search). Soft-deleted rows are ALWAYS excluded. Ordered by
- * `occurred_on DESC, created_at DESC`. Returns entries with their tags attached.
+ * Build the shared WHERE conditions for a ledger listing: soft-delete exclusion plus the §6.3
+ * category / free-text / multi-tag-AND filters. Extracted so the offset-based {@link listEntries}
+ * and the keyset-based {@link listEntriesKeyset} apply BYTE-IDENTICAL filtering.
  */
-export function listEntries(db: AppDatabase, filters: ListEntriesFilters = {}): EntryWithTags[] {
+function entryFilterConditions(db: AppDatabase, filters: ListEntriesFilters) {
   const conditions = [isNull(ledgerEntries.deletedAt)]
 
   if (filters.categoryId) {
@@ -182,15 +182,85 @@ export function listEntries(db: AppDatabase, filters: ListEntriesFilters = {}): 
     conditions.push(inArray(ledgerEntries.id, matchingIds))
   }
 
+  return conditions
+}
+
+/**
+ * List entries for the ledger (§6.3). Filters combine with AND across dimensions (category
+ * AND tags-AND AND text search). Soft-deleted rows are ALWAYS excluded. Ordered by
+ * `occurred_on DESC, created_at DESC`. Returns entries with their tags attached.
+ *
+ * OFFSET-based paging (`limit`/`offset`); still used by stats/backup and one-shot reads. The
+ * ledger itself pages via {@link listEntriesKeyset} so deep scrolling stays O(limit).
+ */
+export function listEntries(db: AppDatabase, filters: ListEntriesFilters = {}): EntryWithTags[] {
   let query = db
     .select()
     .from(ledgerEntries)
-    .where(and(...conditions))
+    .where(and(...entryFilterConditions(db, filters)))
     .orderBy(sql`${ledgerEntries.occurredOn} DESC`, sql`${ledgerEntries.createdAt} DESC`)
     .$dynamic()
 
   if (filters.limit !== undefined) query = query.limit(filters.limit)
   if (filters.offset !== undefined) query = query.offset(filters.offset)
+
+  return attachTags(db, query.all())
+}
+
+/**
+ * A keyset pagination cursor: the composite sort key of the last row a page returned. Keyset
+ * (cursor) paging fetches "everything strictly after this key" instead of using OFFSET, so a
+ * page costs O(limit) no matter how deep the ledger is scrolled (OFFSET N is O(N)). The key
+ * mirrors the list ORDER BY — `occurred_on`, then `created_at`, then `id` as a stable tiebreak
+ * so no row is ever skipped or repeated when two share an (occurred_on, created_at).
+ */
+export type EntryCursor = { occurredOn: string; createdAt: number; id: string }
+
+/** The cursor for an entry — pass a page's LAST row as `after` to fetch the next page. */
+export function cursorOf(entry: LedgerEntry): EntryCursor {
+  return { occurredOn: entry.occurredOn, createdAt: entry.createdAt, id: entry.id }
+}
+
+export type KeysetFilters = Omit<ListEntriesFilters, 'offset'> & {
+  /** Return only rows strictly older than this cursor (the next page). Omit for the first page. */
+  after?: EntryCursor
+}
+
+/**
+ * Keyset (cursor) paginated ledger listing — SAME filters and order as {@link listEntries}, but
+ * pages via `after` instead of OFFSET so scrolling deep stays O(limit) (§8 Phase 4 perf). The
+ * ORDER BY carries an `id` tiebreak that the cursor predicate matches exactly, giving a strict
+ * total order (no skipped/duplicated rows across page boundaries). First page: omit `after`.
+ */
+export function listEntriesKeyset(db: AppDatabase, filters: KeysetFilters = {}): EntryWithTags[] {
+  const conditions = entryFilterConditions(db, filters)
+
+  if (filters.after) {
+    const c = filters.after
+    // "Strictly after" in the DESC composite order == strictly less than the cursor key.
+    // Expanded OR form (not an SQL row-value tuple) for portability across SQLite builds and so
+    // the occurred_on index stays usable.
+    conditions.push(
+      sql`(
+        ${ledgerEntries.occurredOn} < ${c.occurredOn}
+        OR (${ledgerEntries.occurredOn} = ${c.occurredOn} AND ${ledgerEntries.createdAt} < ${c.createdAt})
+        OR (${ledgerEntries.occurredOn} = ${c.occurredOn} AND ${ledgerEntries.createdAt} = ${c.createdAt} AND ${ledgerEntries.id} < ${c.id})
+      )`
+    )
+  }
+
+  let query = db
+    .select()
+    .from(ledgerEntries)
+    .where(and(...conditions))
+    .orderBy(
+      sql`${ledgerEntries.occurredOn} DESC`,
+      sql`${ledgerEntries.createdAt} DESC`,
+      sql`${ledgerEntries.id} DESC`
+    )
+    .$dynamic()
+
+  if (filters.limit !== undefined) query = query.limit(filters.limit)
 
   return attachTags(db, query.all())
 }
@@ -245,6 +315,8 @@ export const entriesRepo = {
   softDelete: softDeleteEntry,
   restore: restoreEntry,
   list: listEntries,
+  listKeyset: listEntriesKeyset,
+  cursorOf,
   liveQuery: ledgerLiveQuery,
   purgeDeleted: purgeDeletedEntries,
 }
