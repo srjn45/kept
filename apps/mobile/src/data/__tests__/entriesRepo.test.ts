@@ -1,9 +1,12 @@
 import { applySign } from '@/domain'
+import * as dates from '@/domain/dates'
 import {
   createCategory,
   createEntry,
+  cursorOf,
   getEntry,
   listEntries,
+  listEntriesKeyset,
   purgeDeletedEntries,
   softDeleteEntry,
   updateEntry,
@@ -54,6 +57,74 @@ describe('entriesRepo', () => {
     createEntry(h.db, base({ title: 'C', occurredOn: '2026-07-05' }))
     createEntry(h.db, base({ title: 'B', occurredOn: '2026-07-03' }))
     expect(listEntries(h.db).map((e) => e.title)).toEqual(['C', 'B', 'A'])
+  })
+
+  describe('keyset pagination (listEntriesKeyset)', () => {
+    const pageThrough = (limit: number, filters: Parameters<typeof listEntriesKeyset>[1] = {}) => {
+      const collected: string[] = []
+      let after: ReturnType<typeof cursorOf> | undefined
+      // Bounded loop: never more iterations than rows, so a paging bug can't spin forever.
+      for (let i = 0; i < 1000; i++) {
+        const page = listEntriesKeyset(h.db, { ...filters, after, limit })
+        if (page.length === 0) break
+        collected.push(...page.map((e) => e.id))
+        after = cursorOf(page[page.length - 1])
+        if (page.length < limit) break
+      }
+      return collected
+    }
+
+    it('pages through every row once, in the same order as an unpaged read', () => {
+      const days = [
+        '2026-07-01',
+        '2026-07-01',
+        '2026-07-01',
+        '2026-07-02',
+        '2026-07-02',
+        '2026-07-03',
+        '2026-07-03',
+        '2026-07-03',
+        '2026-07-04',
+        '2026-07-05',
+        '2026-07-05',
+        '2026-07-06',
+      ]
+      days.forEach((d, i) => createEntry(h.db, base({ title: `E${i}`, occurredOn: d })))
+
+      const expected = listEntriesKeyset(h.db).map((e) => e.id) // full, unpaged order
+      const paged = pageThrough(5)
+
+      expect(paged).toEqual(expected) // no gaps, no reordering
+      expect(new Set(paged).size).toBe(expected.length) // no duplicates
+      expect(paged).toHaveLength(days.length)
+    })
+
+    it('never skips or repeats rows that share an occurred_on AND created_at (id tiebreak)', () => {
+      // Pin the clock so all rows get an identical created_at — only the id tiebreak separates
+      // them, which is exactly the case a naive (occurred_on, created_at) keyset would break.
+      const spy = jest.spyOn(dates, 'now').mockReturnValue(1_700_000_000_000)
+      for (let i = 0; i < 5; i++)
+        createEntry(h.db, base({ title: `T${i}`, occurredOn: '2026-07-01' }))
+      spy.mockRestore()
+
+      const expected = listEntriesKeyset(h.db).map((e) => e.id)
+      expect(pageThrough(2)).toEqual(expected)
+      expect(new Set(expected).size).toBe(5)
+    })
+
+    it('applies the same filters and soft-delete exclusion as listEntries', () => {
+      const travel = createCategory(h.db, { name: 'Travel' }).id
+      createEntry(h.db, base({ title: 'A', occurredOn: '2026-07-01', tags: ['work'] }))
+      createEntry(h.db, base({ title: 'B', occurredOn: '2026-07-02', categoryId: travel }))
+      createEntry(h.db, base({ title: 'C', occurredOn: '2026-07-03', tags: ['work'] }))
+
+      expect(listEntriesKeyset(h.db, { categoryId: travel }).map((e) => e.title)).toEqual(['B'])
+      expect(listEntriesKeyset(h.db, { tags: ['work'] }).map((e) => e.title)).toEqual(['C', 'A'])
+
+      const c = listEntriesKeyset(h.db).find((e) => e.title === 'C')!
+      softDeleteEntry(h.db, c.id)
+      expect(listEntriesKeyset(h.db).map((e) => e.title)).toEqual(['B', 'A'])
+    })
   })
 
   describe('tag-AND filtering (§6.3)', () => {
