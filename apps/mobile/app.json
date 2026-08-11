@@ -2,7 +2,7 @@
   "expo": {
     "name": "Kept",
     "slug": "expense-manager",
-    "version": "1.1.10",
+    "version": "1.1.11",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "kept",
@@ -28,7 +28,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 11
+      "versionCode": 12
     },
     "web": {
       "output": "static",
