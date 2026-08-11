@@ -76,8 +76,18 @@ describe('entriesRepo', () => {
 
     it('pages through every row once, in the same order as an unpaged read', () => {
       const days = [
-        '2026-07-01', '2026-07-01', '2026-07-01', '2026-07-02', '2026-07-02', '2026-07-03',
-        '2026-07-03', '2026-07-03', '2026-07-04', '2026-07-05', '2026-07-05', '2026-07-06',
+        '2026-07-01',
+        '2026-07-01',
+        '2026-07-01',
+        '2026-07-02',
+        '2026-07-02',
+        '2026-07-03',
+        '2026-07-03',
+        '2026-07-03',
+        '2026-07-04',
+        '2026-07-05',
+        '2026-07-05',
+        '2026-07-06',
       ]
       days.forEach((d, i) => createEntry(h.db, base({ title: `E${i}`, occurredOn: d })))
 
@@ -93,7 +103,8 @@ describe('entriesRepo', () => {
       // Pin the clock so all rows get an identical created_at — only the id tiebreak separates
       // them, which is exactly the case a naive (occurred_on, created_at) keyset would break.
       const spy = jest.spyOn(dates, 'now').mockReturnValue(1_700_000_000_000)
-      for (let i = 0; i < 5; i++) createEntry(h.db, base({ title: `T${i}`, occurredOn: '2026-07-01' }))
+      for (let i = 0; i < 5; i++)
+        createEntry(h.db, base({ title: `T${i}`, occurredOn: '2026-07-01' }))
       spy.mockRestore()
 
       const expected = listEntriesKeyset(h.db).map((e) => e.id)
