@@ -42,14 +42,14 @@ export function FAB({
         position: 'absolute',
         right: 16,
         bottom: 24,
-        minHeight: 56,
-        minWidth: 56,
+        minHeight: 72,
+        minWidth: 72,
         opacity: pressed ? 0.9 : 1,
         transform: [{ scale: pressed ? 0.96 : 1 }],
       })}
-      className={`flex-row items-center justify-center gap-2 rounded-full bg-primary px-4 shadow-lg shadow-black/25 ${className}`}
+      className={`flex-row items-center justify-center gap-2 rounded-full bg-primary px-5 shadow-lg shadow-black/25 ${className}`}
     >
-      {icon ?? <Text className="text-2xl leading-none text-primary-fg">+</Text>}
+      {icon ?? <Text className="text-4xl leading-none text-primary-fg">+</Text>}
       {extended ? <Text className="text-base font-semibold text-primary-fg">{label}</Text> : null}
     </Pressable>
   )
