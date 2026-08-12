@@ -17,11 +17,13 @@ export type FABProps = {
  * Floating action button, pinned bottom-right and thumb-reachable (§7.7). The ledger's
  * one-tap "add expense" affordance. Extended form shows a label next to the icon.
  *
- * The visible styling (background, shape, shadow, glyph colour) lives in `className`
- * (NativeWind), exactly like <Button>. Do NOT move these to the inline `style`: on a
- * native RELEASE build the inline paint props on this Pressable silently don't render,
- * leaving an invisible-but-tappable button (regressed in #39, reverted here). Keep the
- * inline `style` for layout/interaction only (position, size, press feedback).
+ * ALL styling — position, size, shape, colour, press feedback — lives in `className`
+ * (NativeWind), with NO inline `style`. When a NativeWind Pressable has both a className
+ * and an inline `style`, NativeWind takes over `style` and drops it on native release
+ * builds: paint props vanish (invisible FAB) AND `position: absolute`/width vanish (the
+ * button stretches to a full-width bar). Keeping everything in className is the only form
+ * that renders correctly on release. Icon-only is a fixed square (→ circle via rounded-full);
+ * the extended form grows with its label.
  */
 export function FAB({
   onPress,
@@ -38,16 +40,9 @@ export function FAB({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       testID={testID}
-      style={({ pressed }) => ({
-        position: 'absolute',
-        right: 16,
-        bottom: 24,
-        minHeight: 72,
-        minWidth: 72,
-        opacity: pressed ? 0.9 : 1,
-        transform: [{ scale: pressed ? 0.96 : 1 }],
-      })}
-      className={`flex-row items-center justify-center gap-2 rounded-full bg-primary px-5 shadow-lg shadow-black/25 ${className}`}
+      className={`absolute bottom-6 right-4 flex-row items-center justify-center gap-2 rounded-full bg-primary shadow-lg shadow-black/25 active:opacity-90 ${
+        extended ? 'h-16 min-w-16 px-5' : 'h-16 w-16'
+      } ${className}`}
     >
       {icon ?? <Text className="text-4xl leading-none text-primary-fg">+</Text>}
       {extended ? <Text className="text-base font-semibold text-primary-fg">{label}</Text> : null}
